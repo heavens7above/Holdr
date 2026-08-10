@@ -7,6 +7,7 @@ struct ClipCardView: View {
 
     @State private var decodedImage: NSImage?
     @State private var hasFailedDecoding = false
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
     
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -82,8 +83,8 @@ struct ClipCardView: View {
                 .stroke(isHovering ? Color.accentColor.opacity(0.5) : Color(nsColor: .separatorColor), lineWidth: isHovering ? 2 : 0.5)
         )
         .shadow(color: Color.black.opacity(0.05), radius: 2, x: 0, y: 1)
-        .scaleEffect(isHovering ? 1.01 : 1.0)
-        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isHovering)
+        .scaleEffect(isHovering && !reduceMotion ? 1.01 : 1.0)
+        .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.7), value: isHovering)
         .onHover { isHovering = $0 }
         // Accessibility
         .accessibilityElement(children: .ignore)
