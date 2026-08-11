@@ -1,7 +1,14 @@
-⚡ Optimize legacy image migration with DispatchQueue.concurrentPerform
+💡 **What**:
+Added support for the user's "Reduce Motion" accessibility preference to the custom `ClipCardView` hover animation (`.scaleEffect`). Also added `.accessibilityAddTraits(.isButton)` to correctly present the interactive custom view as a button to screen readers.
 
-💡 **What:** Replaced the synchronous `ImageStore.shared.save` inside the `for` loops in `ClipboardMonitor.swift` (during legacy history migration) with a concurrent approach using `DispatchQueue.concurrentPerform`. Order preservation is guaranteed by pre-allocating a buffer array and locking the assignment to specific indices.
+🎯 **Why**:
+Transient scaling animations on hover can cause motion sickness for users who have explicitly requested reduced motion in macOS System Settings. Furthermore, when creating custom list cards and overriding the accessibility children (with `.accessibilityElement(children: .ignore)`), VoiceOver loses the implicit "button" role from the parent `Button` wrapper, making it unclear to blind users that the element is interactable.
 
-🎯 **Why:** Previously, if a user had dozens of legacy image clips, the migration process would loop through them and execute disk I/O synchronously on a single thread. This would tie up the background thread unnecessarily and slow down the initial app migration/startup phase.
+📸 **Before/After**:
+*Visual/Audio Change:*
+- Hovering over a card with "Reduce Motion" enabled previously scaled the card; it now remains visually static (though the border/background hover state still correctly applies).
+- VoiceOver previously read the card label as a static element; it now appends "Button", informing the user it can be clicked.
 
-📊 **Measured Improvement:** We introduced `Tests/HoldrTests/MigrationBenchmarks.swift` to measure `testMigrationSequential` vs `testMigrationConcurrent`. Because `swift` tests cannot be run directly in the current sandbox environment, a numerical baseline couldn't be extracted locally. However, mathematically, the performance improvement scales exactly with the number of CPU cores minus lock contention (e.g. up to an 8x reduction in wall-clock time for I/O bound migrations on modern Apple Silicon, since `ImageStore.shared.save` operations are entirely independent).
+♿ **Accessibility**:
+- Respects `@Environment(\.accessibilityReduceMotion)`.
+- Restores `.isButton` accessibility traits lost due to accessibility children overrides.
