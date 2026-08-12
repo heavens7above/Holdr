@@ -50,3 +50,11 @@
 ## 2026-02-05 - Native List Badges in macOS SwiftUI
 **Learning:** Using custom `HStack` + `Spacer` + `Text` combinations for list item counts in macOS SwiftUI sidebars requires manual accessibility grouping to read correctly, and doesn't fully match standard macOS pill styling. The native `.badge()` modifier provides built-in VoiceOver grouping, standard macOS visual styling, and automatic zero-hiding out of the box.
 **Action:** Always use the native `.badge(_ count: Int)` modifier for trailing counts in macOS lists instead of constructing custom layouts.
+
+## 2026-02-05 - Reduced Motion for Transient Hover
+**Learning:** Transient UI animations (like `.scaleEffect` on hover) can cause motion sickness for some users and must respect the system accessibility preferences.
+**Action:** Always conditionally disable hover scaling and similar transient visual animations using `@Environment(\\.accessibilityReduceMotion)` in macOS SwiftUI apps.
+
+## 2026-02-05 - Restoring Accessibility Traits for Custom Views
+**Learning:** When using `.accessibilityElement(children: .ignore)` on a custom view to consolidate its VoiceOver readout, it implicitly loses standard interaction traits (even if wrapped in a `Button` higher up in the hierarchy).
+**Action:** Always explicitly append `.accessibilityAddTraits(.isButton)` to interactive list items or cards that use `.ignore` children, so screen readers correctly identify them as actionable.
