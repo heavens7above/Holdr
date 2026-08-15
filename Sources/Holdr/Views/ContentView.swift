@@ -10,6 +10,7 @@ struct ContentView: View {
     
     @State private var searchText = ""
     @State private var showCopyFeedback = false
+    @State private var filteredItems: [HistoryItem] = []
 
     var body: some View {
         NavigationSplitView {
@@ -130,22 +131,28 @@ struct ContentView: View {
                     )
                 }
             }
+            .onAppear { updateFilteredItems() }
+            .onChange(of: searchText) { _ in updateFilteredItems() }
+            .onChange(of: selectedCategory) { _ in updateFilteredItems() }
+            .onChange(of: clipboardMonitor.items) { _ in updateFilteredItems() }
         }
         .frame(minWidth: 600, minHeight: 400)
     }
     
-    var filteredItems: [HistoryItem] {
-        clipboardMonitor.items.filter { item in
+    private func updateFilteredItems() {
+        let currentSearchText = searchText
+        let currentCategory = selectedCategory ?? .all
+
+        filteredItems = clipboardMonitor.items.filter { item in
             // 1. Check search text (faster fail if it doesn't match)
-            if !searchText.isEmpty {
-                if !item.content.localizedCaseInsensitiveContains(searchText) {
+            if !currentSearchText.isEmpty {
+                if !item.content.localizedCaseInsensitiveContains(currentSearchText) {
                     return false
                 }
             }
 
             // 2. Check category filter
-            guard let category = selectedCategory else { return true }
-            switch category {
+            switch currentCategory {
             case .all: return true
             case .text: return item.category == .text
             case .link: return item.category == .link
