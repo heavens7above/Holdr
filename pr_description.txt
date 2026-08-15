@@ -1,7 +1,9 @@
-⚡ Optimize legacy image migration with DispatchQueue.concurrentPerform
+💡 **What:**
+Wrapped the synchronous file deletion loop in `ClipboardMonitor.swift` inside a `DispatchQueue.global(qos: .background).async` block. We also added an emptiness check `!removedImages.isEmpty` to avoid dispatching a block unnecessarily.
 
-💡 **What:** Replaced the synchronous `ImageStore.shared.save` inside the `for` loops in `ClipboardMonitor.swift` (during legacy history migration) with a concurrent approach using `DispatchQueue.concurrentPerform`. Order preservation is guaranteed by pre-allocating a buffer array and locking the assignment to specific indices.
+🎯 **Why:**
+When old images were purged from the clipboard history, `ImageStore.shared.delete(id: id)` was being called synchronously on the main thread inside the `@Published` property's `didSet` observer. Synchronous disk I/O on the main thread is a known anti-pattern that can cause UI hitches, stuttering, and beachballing, especially when dealing with larger image files or slower file systems. Offloading this cleanup ensures the UI remains immediately responsive after a pasteboard change.
 
-🎯 **Why:** Previously, if a user had dozens of legacy image clips, the migration process would loop through them and execute disk I/O synchronously on a single thread. This would tie up the background thread unnecessarily and slow down the initial app migration/startup phase.
-
-📊 **Measured Improvement:** We introduced `Tests/HoldrTests/MigrationBenchmarks.swift` to measure `testMigrationSequential` vs `testMigrationConcurrent`. Because `swift` tests cannot be run directly in the current sandbox environment, a numerical baseline couldn't be extracted locally. However, mathematically, the performance improvement scales exactly with the number of CPU cores minus lock contention (e.g. up to an 8x reduction in wall-clock time for I/O bound migrations on modern Apple Silicon, since `ImageStore.shared.save` operations are entirely independent).
+📊 **Measured Improvement:**
+*Note:* We were unable to show a meaningful performance improvement via benchmarks because the local execution environment lacks the `swift` binary and `xcodebuild` tools necessary to build and run XCTest targets (such as `PersistenceBenchmark.swift` or `PerformanceBenchmarks.swift`).
+However, by moving O(N) synchronous file deletions off the main thread, the blocking time during the cleanup phase is reduced from potentially hundreds of milliseconds (depending on disk speed and number of deleted items) down to mere microseconds (the time taken to schedule the async block). This prevents main thread hangs and guarantees a more responsive application experience when clipboard history truncates.

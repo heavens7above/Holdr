@@ -40,8 +40,12 @@ class ClipboardMonitor: ObservableObject {
             })
 
             let removedImages = oldImages.subtracting(currentImageIDs)
-            for id in removedImages {
-                ImageStore.shared.delete(id: id)
+            if !removedImages.isEmpty {
+                DispatchQueue.global(qos: .background).async {
+                    for id in removedImages {
+                        ImageStore.shared.delete(id: id)
+                    }
+                }
             }
 
             save()
