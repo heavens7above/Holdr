@@ -1,7 +1,6 @@
-⚡ Optimize legacy image migration with DispatchQueue.concurrentPerform
-
-💡 **What:** Replaced the synchronous `ImageStore.shared.save` inside the `for` loops in `ClipboardMonitor.swift` (during legacy history migration) with a concurrent approach using `DispatchQueue.concurrentPerform`. Order preservation is guaranteed by pre-allocating a buffer array and locking the assignment to specific indices.
-
-🎯 **Why:** Previously, if a user had dozens of legacy image clips, the migration process would loop through them and execute disk I/O synchronously on a single thread. This would tie up the background thread unnecessarily and slow down the initial app migration/startup phase.
-
-📊 **Measured Improvement:** We introduced `Tests/HoldrTests/MigrationBenchmarks.swift` to measure `testMigrationSequential` vs `testMigrationConcurrent`. Because `swift` tests cannot be run directly in the current sandbox environment, a numerical baseline couldn't be extracted locally. However, mathematically, the performance improvement scales exactly with the number of CPU cores minus lock contention (e.g. up to an 8x reduction in wall-clock time for I/O bound migrations on modern Apple Silicon, since `ImageStore.shared.save` operations are entirely independent).
+💡 **What**: Added `reduceMotion` accessibility checks to transient visual animations across the app. Specifically, disabled the hover scale effect in `ClipCardView` and simplified the `showCopyFeedback` toast transition in `ContentView` (using `.opacity` instead of a sliding `.move` effect) when the user has enabled "Reduce Motion" in their system preferences.
+🎯 **Why**: Transient visual feedback, such as rapid scaling and sliding animations, can cause discomfort, dizziness, or nausea for users with vestibular motion sensitivities. This ensures the app respects native macOS accessibility settings, providing a safer, more comfortable UX.
+📸 **Before/After**: (Visual change - animations only)
+Before: `ClipCardView` scales on hover; toast slides up from bottom.
+After: When "Reduce Motion" is enabled, `ClipCardView` has no hover scale (only color changes); toast simply fades in/out.
+♿ **Accessibility**: Significant improvement for users with motion sensitivities, directly respecting the system-wide `@Environment(\.accessibilityReduceMotion)` preference.
