@@ -173,7 +173,7 @@ class ClipboardMonitor: ObservableObject {
                 if let loaded = try? JSONDecoder().decode([HistoryItem].self, from: data) {
                     DispatchQueue.main.async {
                         // Merge loaded items to avoid replacing items added during async load
-                        let existingIDs = Set(self.items.map { $0.id })
+                        let existingIDs = self.items.reduce(into: Set<UUID>()) { $0.insert($1.id) }
                         let newItems = loaded.filter { !existingIDs.contains($0.id) }
                         self.items.append(contentsOf: newItems)
                         print("Loaded \(loaded.count) items from disk, merged \(newItems.count)")
@@ -217,7 +217,7 @@ class ClipboardMonitor: ObservableObject {
                 let migratedItems = migratedItemsBuffer.compactMap { $0 }
 
                 DispatchQueue.main.async {
-                    let existingIDs = Set(self.items.map { $0.id })
+                    let existingIDs = self.items.reduce(into: Set<UUID>()) { $0.insert($1.id) }
                     let newItems = migratedItems.filter { !existingIDs.contains($0.id) }
                     self.items.append(contentsOf: newItems)
                     print("Migrated and loaded \(migratedItems.count) items from disk, merged \(newItems.count)")
@@ -268,7 +268,7 @@ class ClipboardMonitor: ObservableObject {
 
                     // Update UI and Save converted
                     DispatchQueue.main.async {
-                        let existingIDs = Set(self.items.map { $0.id })
+                        let existingIDs = self.items.reduce(into: Set<UUID>()) { $0.insert($1.id) }
                         let itemsToMerge = newItems.filter { !existingIDs.contains($0.id) }
                         self.items.append(contentsOf: itemsToMerge)
                         print("Migrated \(newItems.count) legacy items to new format, merged \(itemsToMerge.count)")
