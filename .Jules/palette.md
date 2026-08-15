@@ -50,3 +50,6 @@
 ## 2026-02-05 - Native List Badges in macOS SwiftUI
 **Learning:** Using custom `HStack` + `Spacer` + `Text` combinations for list item counts in macOS SwiftUI sidebars requires manual accessibility grouping to read correctly, and doesn't fully match standard macOS pill styling. The native `.badge()` modifier provides built-in VoiceOver grouping, standard macOS visual styling, and automatic zero-hiding out of the box.
 **Action:** Always use the native `.badge(_ count: Int)` modifier for trailing counts in macOS lists instead of constructing custom layouts.
+## 2026-02-05 - Performance Optimization: State Management over Computed Properties for Filtering
+**Learning:** In SwiftUI, `computed properties` inside view structs are evaluated on every body render. For O(N) operations like filtering large lists (e.g., in a clipboard manager), this causes significant CPU overhead, especially if the underlying state changes rapidly.
+**Action:** Move expensive filtering logic into a manual method `updateFilteredItems()` called via `.onChange()`, `.onReceive()`, and `.onAppear()`. Store the result in a `@State` variable to cache the filtered array and avoid continuous re-computation during view rendering.
