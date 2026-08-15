@@ -7,42 +7,64 @@ class ClipboardMonitor: ObservableObject {
         didSet {
             print("ClipboardMonitor: items updated, count: \(items.count)")
 
-            // Optimization: Single pass for multiple derived data needs
-            var currentImageIDs = Set<String>()
-            var newAppNames: [String: String] = [:]
-            var newCategoryCounts: [String: Int] = [:]
+            // Optimization: Process delta (insertions and removals) rather than an O(N) recalculation
+            let diff = items.difference(from: oldValue)
 
-            for item in items {
-                // 1. Collect Image IDs
-                if case .image(let id) = item.type {
-                    currentImageIDs.insert(id)
-                }
+            // If the entire array was replaced (e.g. initial load or empty), diff could have many changes,
+            // but for typical clipboard updates (insert at 0, or single delete), this is O(1).
 
-                // 2. Collect App Names (First wins logic)
-                if let bid = item.appBundleID {
-                    if newAppNames[bid] == nil {
-                        newAppNames[bid] = item.appName ?? "Unknown"
+            var localAppNames = self.appNames
+            var localCategoryCounts = self.categoryCounts
+
+            for change in diff {
+                switch change {
+                case .insert(offset: _, element: let item, associatedWith: _):
+                    // Collect App Names (First wins logic)
+                    if let bid = item.appBundleID {
+                        if localAppNames[bid] == nil {
+                            localAppNames[bid] = item.appName ?? "Unknown"
+                        }
+                        let appCategoryID = HistoryItem.Category.app(bid).id
+                        localCategoryCounts[appCategoryID, default: 0] += 1
                     }
-                    let appCategoryID = HistoryItem.Category.app(bid).id
-                    newCategoryCounts[appCategoryID, default: 0] += 1
+                    localCategoryCounts[item.category.id, default: 0] += 1
+
+                case .remove(offset: _, element: let item, associatedWith: _):
+                    // Cleanup App Names and Category Counts
+                    if let bid = item.appBundleID {
+                        let appCategoryID = HistoryItem.Category.app(bid).id
+                        localCategoryCounts[appCategoryID, default: 0] -= 1
+
+                        // Clean up empty categories to prevent dictionary growth
+                        if localCategoryCounts[appCategoryID] == 0 {
+                            localCategoryCounts.removeValue(forKey: appCategoryID)
+                        }
+
+                        // Only remove app name if there are no more items for this app.
+                        // We check the category count for the app ID.
+                        // If it's removed or 0, we can safely remove the app name.
+                        if localCategoryCounts[appCategoryID] == nil || localCategoryCounts[appCategoryID] == 0 {
+                             localAppNames.removeValue(forKey: bid)
+                        }
+                    }
+
+                    localCategoryCounts[item.category.id, default: 0] -= 1
+                    if localCategoryCounts[item.category.id] == 0 {
+                        localCategoryCounts.removeValue(forKey: item.category.id)
+                    }
+
+                    // Detect and cleanup removed images
+                    if case .image(let id) = item.type {
+                        // Ensure the image isn't still referenced by another item (rare but possible via duplicate detection bypass)
+                        if !items.contains(where: { if case .image(let i) = $0.type { return i == id } else { return false } }) {
+                            ImageStore.shared.delete(id: id)
+                        }
+                    }
                 }
-
-                newCategoryCounts[item.category.id, default: 0] += 1
             }
 
-            self.appNames = newAppNames
-            self.categoryCounts = newCategoryCounts
-
-            // Detect and cleanup removed images
-            let oldImages = Set(oldValue.compactMap { item -> String? in
-                if case .image(let id) = item.type { return id }
-                return nil
-            })
-
-            let removedImages = oldImages.subtracting(currentImageIDs)
-            for id in removedImages {
-                ImageStore.shared.delete(id: id)
-            }
+            self.appNames = localAppNames
+            self.categoryCounts = localCategoryCounts
 
             save()
         }
