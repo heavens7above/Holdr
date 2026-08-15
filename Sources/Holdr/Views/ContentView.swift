@@ -3,6 +3,7 @@ import SwiftUI
 import AppKit
 
 struct ContentView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject var clipboardMonitor: ClipboardMonitor
     @EnvironmentObject var appDiscovery: AppDiscovery
     @State private var selectedCategory: HistoryItem.Category? = .all
@@ -113,7 +114,7 @@ struct ContentView: View {
                                 .shadow(radius: 10)
                         )
                         .padding(.bottom, 30)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                     }
                     .zIndex(100)
                     .accessibilityHidden(true)
